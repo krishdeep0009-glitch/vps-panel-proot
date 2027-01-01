@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, power %}
+{% block title %}{{ v.name }}{% endblock %}
+{% block content %}
+{% if v.suspended %}<div class="alert warning">Suspended: {{ v.suspend_reason }}</div>{% endif %}
+{% if v.error %}<div class="alert danger">Last task failed{% if me.role=='admin' %}: {{ v.error }}{% endif %}</div>{% endif %}
+
+<div class="card row" data-vps="{{ v.id }}">
+  <span class="badge {{ v.status }}" data-f="status">{{ v.status }}</span>
+  <span style="margin-right:auto">{{ v.os_name }} · IP <b data-f="ip">{{ v.ip or '—' }}</b></span>
+  {{ power(v, csrf_token) }}
+  <form class="inline" method="post" action="{{ url_for('power', vid=v.id, action='kill') }}" data-confirm="Force stop? Unsaved data may be lost.">
+    {{ csrf(csrf_token) }}<button class="btn red"><i class="bi bi-power"></i> Force</button></form>
+  <a class="btn" href="{{ url_for('console', vid=v.id) }}"><i class="bi bi-terminal"></i> Console</a>
+</div>
+
+<div class="grid wide">
+  <div class="card" data-vps="{{ v.id }}"><h3>Live usage</h3>
+    <div>CPU <b data-f="cpu_pct">{{ v.cpu_pct }}%</b> of {{ v.cpu }} vCPU</div>
+    <div class="bar"><span data-f="cpu_bar" style="width:{{ v.cpu_pct }}%"></span></div>
+    <div>Memory <b data-f="mem_pct">{{ v.mem_pct }}%</b> of {{ v.ram }} MB</div>
+    <div class="bar"><span data-f="mem_bar" style="width:{{ v.mem_pct }}%"></span></div>
+    <p>Disk used: <b data-f="disk_used">{{ v.disk_used|size }}</b> / {{ v.disk }} GB</p>
+    <p class="muted">Network: ↓ <span data-f="rx">{{ v.rx|size }}</span> · ↑ <span data-f="tx">{{ v.tx|size }}</span></p>
+  </div>
+
+  <div class="card"><h3>Console access</h3>
+    <label>Username<input value="root" readonly></label>
+    <label>Password<input id="pw" type="password" value="••••••••••••" readonly></label>
+    <div class="row">
+      <button class="btn ghost" id="show" type="button"><i class="bi bi-eye"></i> Show</button>
+      <button class="btn ghost" id="copy" type="button"><i class="bi bi-clipboard"></i> Copy</button>
+      <form method="post" action="{{ url_for('reset_password', vid=v.id) }}" data-confirm="Generate a new root password?">
+        {{ csrf(csrf_token) }}<button class="btn amber">Reset password</button></form>
+    </div>
+    <p class="muted">Owner: {{ owner }} · Expires: {{ v.expires or 'Never' }}</p>
+    <form method="post" action="{{ url_for('set_label', vid=v.id) }}" class="row">
+      {{ csrf(csrf_token) }}<input name="label" value="{{ v.label }}" placeholder="Friendly label" maxlength="50"><button class="btn">Save</button></form>
+  </div>
+
+  <div class="card"><h3>Snapshots (max {{ cfg.max_snapshots }})</h3>
+    <form method="post" action="{{ url_for('snapshot', vid=v.id, op='create') }}" class="row">
+      {{ csrf(csrf_token) }}<input name="snap" placeholder="snapshot-name" required><button class="btn">Create</button></form>
+    <div class="table"><table>
+      {% for s in snaps %}<tr><td>{{ s.name }}</td><td class="muted">{{ s.created }}</td><td>
+        {% for op,color in [('restore','amber'),('delete','red')] %}
+        <form class="inline" method="post" action="{{ url_for('snapshot', vid=v.id, op=op) }}" data-confirm="{{ op|title }} snapshot {{ s.name }}?">
+          {{ csrf(csrf_token) }}<input type="hidden" name="snap" value="{{ s.name }}"><button class="btn {{ color }}">{{ op|title }}</button></form>
+        {% endfor %}
+      </td></tr>{% else %}<tr><td class="muted">No snapshots.</td></tr>{% endfor %}
+    </table></div>
+  </div>
+
+  <div class="card"><h3>Port forwarding (max {{ cfg.max_forwards }})</h3>
+    <form method="post" action="{{ url_for('add_forward', vid=v.id) }}" class="row">
+      {{ csrf(csrf_token) }}<select name="proto"><option>tcp</option><option>udp</option></select>
+      <input name="container_port" type="number" min="1" max="65535" placeholder="VPS port (e.g. 22)" required>
+      <button class="btn">Add</button></form>
+    <div class="table"><table>
+      {% for f in forwards %}<tr><td>{{ f.proto|upper }}</td><td>{{ request.host.split(':')[0] }}:<b>{{ f.host_port }}</b> → {{ f.container_port }}</td><td>
+        <form method="post" action="{{ url_for('delete_forward', vid=v.id, fid=f.id) }}">{{ csrf(csrf_token) }}<button class="btn red"><i class="bi bi-trash"></i></button></form>
+      </td></tr>{% else %}<tr><td class="muted">No forwarded ports.</td></tr>{% endfor %}
+    </table></div>
+    <p class="muted">For SSH, install and enable an SSH server inside the VPS first.</p>
+  </div>
+
+  {% if me.role=='admin' or cfg.allow_reinstall=='1' %}
+  <div class="card"><h3>Reinstall OS</h3>
+    <p class="muted">Erases all data and snapshots.</p>
+    <form method="post" action="{{ url_for('reinstall', vid=v.id) }}" data-confirm="Erase this VPS and reinstall?">
+      {{ csrf(csrf_token) }}
+      <label>Operating system<select name="image">{% for label,image in templates_os %}<option value="{{ image }}" {{ 'selected' if image==v.image }}>{{ label }}</option>{% endfor %}</select></label>
+      <label>Type <b>{{ v.name }}</b> to confirm<input name="confirm" required autocomplete="off"></label>
+      <button class="btn red">Reinstall</button></form>
+  </div>
+  {% endif %}
+
+  {% if me.role=='admin' %}
+  <div class="card"><h3>Admin controls</h3>
+    <form method="post" action="{{ url_for('admin_vps_action', vid=v.id, op='resize') }}" class="row">
+      {{ csrf(csrf_token) }}
+      <label>vCPU<input name="cpu" type="number" value="{{ v.cpu }}" min="1"></label>
+      <label>RAM MB<input name="ram" type="number" value="{{ v.ram }}" min="128"></label>
+      <label>Disk GB<input name="disk" type="number" value="{{ v.disk }}" min="{{ v.disk }}"></label>
+      <button class="btn">Resize</button></form>
+    <form method="post" action="{{ url_for('admin_vps_action', vid=v.id, op='expiry') }}" class="row">
+      {{ csrf(csrf_token) }}<input name="days" type="number" min="0" value="30"><button class="btn">Add days (0 = never expire)</button></form><br>
+    <form method="post" action="{{ url_for('admin_vps_action', vid=v.id, op='owner') }}" class="row" data-confirm="Transfer ownership?">
+      {{ csrf(csrf_token) }}<select name="owner">{% for u in users %}<option value="{{ u.id }}" {{ 'selected' if u.id==v.owner_id }}>{{ u.username }}</option>{% endfor %}</select><button class="btn">Transfer</button></form><br>
+    {% if v.suspended %}
+    <form method="post" action="{{ url_for('admin_vps_action', vid=v.id, op='unsuspend') }}">{{ csrf(csrf_token) }}<button class="btn green">Unsuspend</button></form>
+    {% else %}
+    <form method="post" action="{{ url_for('admin_vps_action', vid=v.id, op='suspend') }}" class="row">
+      {{ csrf(csrf_token) }}<input name="reason" placeholder="Suspension reason"><button class="btn amber">Suspend</button></form>
+    {% endif %}<br>
+    <form method="post" action="{{ url_for('admin_vps_action', vid=v.id, op='delete') }}" data-confirm="Permanently delete {{ v.name }}?">
+      {{ csrf(csrf_token) }}<button class="btn red"><i class="bi bi-trash"></i> Delete VPS</button></form>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const pw=document.getElementById('pw');
+async function secret(){
+  const r=await fetch({{ url_for('reveal_password', vid=v.id)|tojson }},{method:'POST',headers:{'X-CSRF-Token':CSRF}});
+  if(!r.ok) throw alert('Not available');
+  return (await r.json()).password;
+}
+document.getElementById('show').onclick=async()=>{
+  if(pw.type==='password'){pw.value=await secret();pw.type='text'}else{pw.type='password';pw.value='••••••••••••'}
+};
+document.getElementById('copy').onclick=async()=>{
+  const value=await secret();
+  if(navigator.clipboard){await navigator.clipboard.writeText(value);alert('Copied')}
+  else prompt('Copy the password:',value);
+};
+</script>
+{% endblock %}

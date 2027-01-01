@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }}{% endblock %}
+{% block content %}<div class="card"><h3>{{ message }}</h3><a class="btn" href="/">Go home</a></div>{% endblock %}
+{% block guest %}<div class="card" style="margin:15vh auto;max-width:420px"><h3>{{ code }}: {{ message }}</h3><a class="btn" href="/">Go home</a></div>{% endblock %}

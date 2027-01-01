@@ -1,0 +1,5 @@
+Flask>=3.0,<4
+flask-sock>=0.7
+cryptography>=42
+psutil>=5.9
+gunicorn>=22

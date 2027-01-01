@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+{% if me.role=='admin' %}
+<form class="card" method="post" action="{{ url_for('notification_action', op='broadcast') }}">
+  <h3>Broadcast to all users</h3>{{ csrf(csrf_token) }}
+  <label>Title<input name="title" maxlength="80" required></label>
+  <label>Message<textarea name="message" maxlength="500" required></textarea></label>
+  <button class="btn"><i class="bi bi-send"></i> Send</button>
+</form>
+{% endif %}
+<div class="card">
+  <div class="row" style="margin-bottom:12px">
+    {% for op,label in [('read','Mark all read'),('clear','Clear all')] %}
+    <form method="post" action="{{ url_for('notification_action', op=op) }}">{{ csrf(csrf_token) }}<button class="btn ghost">{{ label }}</button></form>
+    {% endfor %}
+  </div>
+  {% for n in notes %}
+  <div class="alert {{ n.level }}">{% if not n.seen %}<span class="badge">new</span>{% endif %} <b>{{ n.title }}</b><br>{{ n.message }}<br><span class="muted">{{ n.created }} UTC</span></div>
+  {% else %}<span class="muted">No notifications.</span>{% endfor %}
+</div>
+{% endblock %}

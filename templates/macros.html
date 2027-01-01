@@ -1,0 +1,41 @@
+{% macro csrf(token) %}<input type="hidden" name="_csrf" value="{{ token }}">{% endmacro %}
+
+{% macro power(v, token) %}
+{% for act, icon, color, label in [('start','play-fill','green','Start'),('stop','stop-fill','amber','Stop'),('restart','arrow-clockwise','ghost','Restart')] %}
+<form class="inline" method="post" action="{{ url_for('power', vid=v.id, action=act) }}">
+  {{ csrf(token) }}<button class="btn {{ color }}" title="{{ label }}"><i class="bi bi-{{ icon }}"></i></button>
+</form>
+{% endfor %}
+{% endmacro %}
+
+{% macro vps_table(servers, token, admin=false) %}
+<div class="table"><table id="vpsTable">
+<tr><th>Name</th>{% if admin %}<th>Owner</th>{% endif %}<th>Status</th><th>IP</th><th>OS</th><th>Plan</th><th>CPU</th><th>RAM</th><th>Expires</th><th>Actions</th></tr>
+{% for v in servers %}
+<tr data-vps="{{ v.id }}" class="vrow">
+  <td><a href="{{ url_for('vps_detail', vid=v.id) }}"><b>{{ v.name }}</b></a><div class="muted">{{ v.label }}</div></td>
+  {% if admin %}<td>{{ v.owner }}</td>{% endif %}
+  <td><span class="badge {{ v.status }}" data-f="status">{{ v.status }}</span></td>
+  <td data-f="ip">{{ v.ip or '—' }}</td>
+  <td>{{ v.os_name }}</td>
+  <td>{{ v.cpu }} vCPU · {{ v.ram }} MB · {{ v.disk }} GB</td>
+  <td data-f="cpu_pct">{{ v.cpu_pct }}%</td>
+  <td data-f="mem_pct">{{ v.mem_pct }}%</td>
+  <td>{{ v.expires[:10] if v.expires else 'Never' }}</td>
+  <td>
+    {{ power(v, token) }}
+    <a class="btn" href="{{ url_for('console', vid=v.id) }}" title="Console"><i class="bi bi-terminal"></i></a>
+    <a class="btn ghost" href="{{ url_for('vps_detail', vid=v.id) }}" title="Manage"><i class="bi bi-sliders"></i></a>
+    {% if admin %}
+    <form class="inline" method="post" action="{{ url_for('admin_vps_action', vid=v.id, op='unsuspend' if v.suspended else 'suspend') }}">
+      {{ csrf(token) }}<button class="btn amber" title="{{ 'Unsuspend' if v.suspended else 'Suspend' }}"><i class="bi bi-{{ 'unlock' if v.suspended else 'lock' }}"></i></button></form>
+    <form class="inline" method="post" action="{{ url_for('admin_vps_action', vid=v.id, op='expiry') }}" data-confirm="Extend {{ v.name }} by 30 days?">
+      {{ csrf(token) }}<input type="hidden" name="days" value="30"><button class="btn ghost">+30d</button></form>
+    <form class="inline" method="post" action="{{ url_for('admin_vps_action', vid=v.id, op='delete') }}" data-confirm="Permanently delete {{ v.name }} and all of its data?">
+      {{ csrf(token) }}<button class="btn red" title="Delete"><i class="bi bi-trash"></i></button></form>
+    {% endif %}
+  </td>
+</tr>
+{% else %}<tr><td colspan="10" class="muted">No servers yet.</td></tr>{% endfor %}
+</table></div>
+{% endmacro %}

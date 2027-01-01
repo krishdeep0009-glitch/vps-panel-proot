@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<form method="post">{{ csrf(csrf_token) }}
+  <div class="grid wide">
+    <div class="card"><h3>Branding</h3>
+      <label>Panel display name<input name="panel_name" value="{{ cfg.panel_name }}" maxlength="40"></label>
+      <label>Logo URL<input name="logo_url" value="{{ cfg.logo_url }}"></label>
+      <label>Background URL (image, GIF, MP4 or WEBM)<input name="background_url" value="{{ cfg.background_url }}" placeholder="https://…"></label>
+      <label>Background darkness (0-95)<input type="number" name="overlay" value="{{ cfg.overlay }}" min="0" max="95"></label>
+      <label>Accent color<input type="color" name="accent" value="{{ cfg.accent }}"></label>
+      <label>Announcement banner<textarea name="announcement" maxlength="300">{{ cfg.announcement }}</textarea></label>
+    </div>
+    <div class="card"><h3>Limits and behaviour</h3>
+      <label>Max snapshots per VPS<input type="number" name="max_snapshots" value="{{ cfg.max_snapshots }}" min="0"></label>
+      <label>Max port forwards per VPS<input type="number" name="max_forwards" value="{{ cfg.max_forwards }}" min="0"></label>
+      <label>Port range start<input type="number" name="port_start" value="{{ cfg.port_start }}"></label>
+      <label>Port range end<input type="number" name="port_end" value="{{ cfg.port_end }}"></label>
+      <label><input type="checkbox" name="allow_reinstall" {{ 'checked' if cfg.allow_reinstall=='1' }}> Users may reinstall their OS</label>
+      <label><input type="checkbox" name="maintenance" {{ 'checked' if cfg.maintenance=='1' }}> Maintenance mode (admins only)</label>
+      <label>OS templates (one per line: Label|remote:alias)<textarea name="os_templates" rows="8">{{ cfg.os_templates }}</textarea></label>
+    </div>
+  </div>
+  <button class="btn"><i class="bi bi-check-lg"></i> Save settings</button>
+</form>
+{% endblock %}

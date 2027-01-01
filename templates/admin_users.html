@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf %}
+{% block title %}User Management{% endblock %}
+{% block content %}
+<form class="card" method="post"><h3>Create user</h3>{{ csrf(csrf_token) }}
+  <input type="hidden" name="op" value="create">
+  <div class="fields">
+    <label>Username<input name="username" required minlength="3"></label>
+    <label>Email<input name="email" type="email"></label>
+    <label>Password<input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+    <label>Role<select name="role"><option value="user">User</option><option value="admin">Admin</option></select></label>
+  </div>
+  <button class="btn"><i class="bi bi-person-plus"></i> Create</button>
+</form>
+{% for u in users %}
+<div class="card">
+  <div class="row"><b style="margin-right:auto">{{ u.username }}</b><span class="badge">{{ u.role }}</span>
+    <span class="badge {{ 'running' if u.active else 'stopped' }}">{{ 'active' if u.active else 'disabled' }}</span>
+    <span class="muted">{{ u.vps_count }} VPS · last login {{ u.last_login or 'never' }}</span></div>
+  <details><summary class="muted">Edit user</summary><br>
+    <form method="post">{{ csrf(csrf_token) }}
+      <input type="hidden" name="op" value="update"><input type="hidden" name="id" value="{{ u.id }}">
+      <div class="fields">
+        <label>Username<input name="username" value="{{ u.username }}" required></label>
+        <label>Email<input name="email" type="email" value="{{ u.email }}"></label>
+        <label>New password (optional)<input name="password" type="password" autocomplete="new-password"></label>
+        <label>Role<select name="role"><option value="user">User</option><option value="admin" {{ 'selected' if u.role=='admin' }}>Admin</option></select></label>
+      </div>
+      <label><input type="checkbox" name="active" {{ 'checked' if u.active }}> Account active</label>
+      <button class="btn">Save changes</button>
+    </form>
+    {% if u.id != me.id %}<br>
+    <form method="post" data-confirm="Delete user {{ u.username }}?">{{ csrf(csrf_token) }}
+      <input type="hidden" name="op" value="delete"><input type="hidden" name="id" value="{{ u.id }}">
+      <button class="btn red">Delete user</button></form>
+    {% endif %}
+  </details>
+</div>
+{% endfor %}
+{% endblock %}

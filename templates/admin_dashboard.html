@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, vps_table %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block content %}
+{% if not lxc_ok %}<div class="alert danger">Cannot reach LXD/Incus. Check the installation and the panel user's group permissions.</div>{% endif %}
+<div class="grid">
+  <div class="card stat"><span class="muted">Total VPS</span><b>{{ servers|length }}</b></div>
+  <div class="card stat"><span class="muted">Running</span><b>{{ servers|selectattr('status','equalto','running')|list|length }}</b></div>
+  <div class="card stat"><span class="muted">Suspended</span><b>{{ servers|selectattr('suspended')|list|length }}</b></div>
+  <div class="card stat"><span class="muted">Users</span><b>{{ user_count }}</b></div>
+</div>
+<div class="grid">
+  {% for label,pct,info in [('Host CPU',host.cpu,host.cores ~ ' cores'),('Host RAM',host.mem,host.mem_total|size),('Host disk',host.disk,host.disk_total|size)] %}
+  <div class="card stat"><span class="muted">{{ label }} · {{ info }}</span><b>{{ pct }}%</b><div class="bar"><span style="width:{{ pct }}%"></span></div></div>
+  {% endfor %}
+</div>
+<form class="card" method="post" action="{{ url_for('create_vps') }}">
+  <h3><i class="bi bi-plus-circle"></i> Create VPS</h3>{{ csrf(csrf_token) }}
+  <div class="fields">
+    <label>Name<input name="name" required minlength="3" maxlength="40" pattern="[a-zA-Z][a-zA-Z0-9\-]+[a-zA-Z0-9]" placeholder="web-01"></label>
+    <label>Owner<select name="owner">{% for u in users %}<option value="{{ u.id }}">{{ u.username }}</option>{% endfor %}</select></label>
+    <label>Operating system<select name="image">{% for label,image in templates_os %}<option value="{{ image }}">{{ label }}</option>{% endfor %}</select></label>
+    <label>vCPU<input name="cpu" type="number" value="1" min="1" max="128"></label>
+    <label>RAM (MB)<input name="ram" type="number" value="1024" min="128"></label>
+    <label>Disk (GB)<input name="disk" type="number" value="10" min="1"></label>
+    <label>Expires in days (0 = never)<input name="days" type="number" value="30" min="0"></label>
+  </div>
+  <button class="btn"><i class="bi bi-rocket-takeoff"></i> Deploy</button>
+</form>
+<div class="card"><h3>All servers</h3>{{ vps_table(servers, csrf_token, true) }}</div>
+{% endblock %}

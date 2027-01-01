@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Console: {{ v.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css">{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="row" style="margin-bottom:12px">
+    <span class="badge" id="state">connecting</span>
+    <span class="muted" style="margin-right:auto">Log in with your VPS username and password.</span>
+    <button class="btn ghost" id="reconnect"><i class="bi bi-arrow-repeat"></i> Reconnect</button>
+    <button class="btn ghost" id="full"><i class="bi bi-fullscreen"></i></button>
+    <a class="btn ghost" href="{{ url_for('vps_detail', vid=v.id) }}">Back</a>
+  </div>
+  <div id="term" style="height:65vh;background:#000;padding:8px;border-radius:10px"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.js"></script>
+<script>
+const term=new Terminal({cursorBlink:true,fontSize:14,scrollback:3000});
+const fit=new FitAddon.FitAddon(); term.loadAddon(fit);
+const box=document.getElementById('term'), state=document.getElementById('state');
+term.open(box); fit.fit();
+let ws;
+const send=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
+const resize=()=>{fit.fit();send({type:'resize',cols:term.cols,rows:term.rows})};
+function connect(){
+  if(ws){ws.onclose=null;ws.close()}
+  term.reset();
+  ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws/console/{{ v.id }}`);
+  ws.binaryType='arraybuffer';
+  ws.onopen=()=>{state.textContent='connected';state.className='badge running';resize();term.focus()};
+  ws.onmessage=e=>term.write(new Uint8Array(e.data));
+  ws.onclose=()=>{state.textContent='disconnected';state.className='badge stopped';term.write('\r\n[session closed]\r\n')};
+}
+term.onData(data=>send({type:'input',data}));
+new ResizeObserver(resize).observe(box);
+document.getElementById('reconnect').onclick=connect;
+document.getElementById('full').onclick=()=>box.requestFullscreen();
+connect();
+</script>
+{% endblock %}

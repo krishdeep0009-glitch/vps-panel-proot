@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "macros.html" import vps_table %}
+{% block title %}{{ 'All VPS' if admin_view else 'My VPS' }}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="row" style="margin-bottom:12px"><input id="search" placeholder="Search by name, owner, IP, status or OS…"></div>
+  {{ vps_table(servers, csrf_token, admin_view) }}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('search').addEventListener('input',e=>{
+  const t=e.target.value.toLowerCase();
+  document.querySelectorAll('.vrow').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(t));
+});
+</script>
+{% endblock %}

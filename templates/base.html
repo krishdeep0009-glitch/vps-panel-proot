@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Panel{% endblock %} · {{ cfg.panel_name }}</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<style>
+:root{--accent:{{ cfg.accent }};--card:rgba(20,25,40,.78);--line:rgba(148,163,184,.16);--muted:#94a3b8}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#e8ecf4;background:#0b0f1a;min-height:100vh;font-size:14px}
+a{color:inherit;text-decoration:none}
+.bg{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.aurora{position:fixed;inset:-50%;z-index:-2;background:radial-gradient(circle at 30% 30%,var(--accent),transparent 28%),radial-gradient(circle at 70% 65%,#0ea5e9,transparent 25%);opacity:.25;animation:drift 18s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate(10%,6%) rotate(12deg)}}
+.shade{position:fixed;inset:0;background:#05070d;opacity:{{ (cfg.overlay|int)/100 if cfg.background_url else 0 }};z-index:-1}
+aside{position:fixed;top:0;bottom:0;left:0;width:236px;background:var(--card);backdrop-filter:blur(16px);border-right:1px solid var(--line);padding:18px 12px;overflow:auto;z-index:5}
+.brand{display:flex;gap:10px;align-items:center;font-size:18px;font-weight:700;padding:0 8px 18px}
+.brand img{width:32px;height:32px;border-radius:8px}
+.brand i{color:var(--accent)}
+nav a,nav button{display:flex;gap:10px;align-items:center;width:100%;padding:10px 12px;border-radius:10px;color:var(--muted);background:none;border:0;font:inherit;cursor:pointer}
+nav a:hover,nav a.on,nav button:hover{background:color-mix(in srgb,var(--accent) 18%,transparent);color:#fff}
+.sec{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);padding:18px 12px 6px}
+main{margin-left:236px;padding:26px;max-width:1500px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;gap:10px}
+h1{font-size:22px;margin:0} h3{margin:0 0 14px;font-size:15px}
+.card{background:var(--card);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:18px}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:18px}
+.grid.wide{grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
+.grid>.card{margin:0;min-width:0}
+.stat b{display:block;font-size:26px;margin-top:6px}
+.muted{color:var(--muted)}
+input,select,textarea{width:100%;background:#0d1322;border:1px solid var(--line);color:#fff;border-radius:9px;padding:9px 11px;font:inherit}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent)}
+input[type=checkbox]{width:auto}
+input[type=color]{height:40px;padding:3px}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:10px}
+label input,label select,label textarea{margin-top:4px}
+.fields{display:grid;gap:0 14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.btn{display:inline-flex;gap:6px;align-items:center;justify-content:center;background:var(--accent);border:0;color:#fff;border-radius:9px;padding:8px 13px;font:inherit;cursor:pointer}
+.btn:hover{filter:brightness(1.12)}
+.btn.ghost{background:rgba(148,163,184,.14)} .btn.red{background:#dc2626} .btn.green{background:#059669} .btn.amber{background:#b45309}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row input,.row select{width:auto;flex:1;min-width:100px}
+form.inline{display:inline}
+.table{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:11px 9px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:11px;text-transform:uppercase;color:var(--muted)}
+.badge{padding:3px 9px;border-radius:20px;font-size:12px;background:#334155;text-transform:capitalize}
+.running{background:#065f46}.stopped{background:#7f1d1d}.suspended{background:#92400e}.provisioning,.reinstalling,.working{background:#1e40af}
+.alert{padding:11px 14px;border-radius:10px;margin-bottom:14px;background:#1e3a8a;border:1px solid var(--line)}
+.alert.success{background:#064e3b}.alert.danger{background:#7f1d1d}.alert.warning{background:#78350f}
+.bar{height:7px;background:#1e293b;border-radius:9px;overflow:hidden;margin:6px 0 12px}
+.bar span{display:block;height:100%;background:var(--accent);transition:width .5s}
+.count{background:#dc2626;border-radius:20px;padding:0 7px;font-size:11px;margin-left:auto;color:#fff}
+#menu{display:none}
+@media(max-width:800px){aside{transform:translateX(-100%);transition:.2s}aside.open{transform:none}main{margin:0;padding:14px}#menu{display:inline-flex}.grid.wide{grid-template-columns:1fr}}
+</style>
+{% block head %}{% endblock %}
+</head>
+<body>
+{% if cfg.background_url %}
+  {% if cfg.background_url.split('?')[0].lower().endswith(('.mp4','.webm')) %}
+  <video class="bg" src="{{ cfg.background_url }}" autoplay muted loop playsinline></video>
+  {% else %}<img class="bg" src="{{ cfg.background_url }}" alt="">{% endif %}
+{% else %}<div class="aurora"></div>{% endif %}
+<div class="shade"></div>
+
+{% macro item(endpoint, icon, label) %}
+<a href="{{ url_for(endpoint) }}" class="{{ 'on' if request.endpoint==endpoint }}"><i class="bi bi-{{ icon }}"></i>{{ label }}
+{% if endpoint=='notifications' and unread %}<span class="count">{{ unread }}</span>{% endif %}</a>
+{% endmacro %}
+
+{% if me %}
+<aside id="side">
+  <div class="brand">{% if cfg.logo_url %}<img src="{{ cfg.logo_url }}" alt="">{% else %}<i class="bi bi-hdd-stack-fill"></i>{% endif %}{{ cfg.panel_name }}</div>
+  <nav>
+    {{ item('dashboard','grid-1x2','Dashboard') }}
+    {{ item('vps_list','server','My VPS') }}
+    {{ item('notifications','bell','Notifications') }}
+    {{ item('profile','person-circle','Profile') }}
+    {% if me.role=='admin' %}
+      <div class="sec">Administration</div>
+      {{ item('admin_dashboard','speedometer2','Admin Dashboard') }}
+      {{ item('admin_vps','hdd-rack','All VPS') }}
+      {{ item('admin_users','people','User Management') }}
+      {{ item('admin_activity','clock-history','Activity Logs') }}
+      {{ item('admin_settings','gear','Settings') }}
+    {% endif %}
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <button><i class="bi bi-box-arrow-right"></i>Sign out</button>
+    </form>
+  </nav>
+</aside>
+<main>
+  <header>
+    <div class="row"><button id="menu" class="btn ghost" aria-label="Menu"><i class="bi bi-list"></i></button><h1>{{ self.title() }}</h1></div>
+    <span class="muted"><i class="bi bi-person"></i> {{ me.username }} · {{ me.role }}</span>
+  </header>
+  {% if cfg.announcement %}<div class="alert"><i class="bi bi-megaphone"></i> {{ cfg.announcement }}</div>{% endif %}
+  {% if weak_password %}<div class="alert danger">You are using the default password. <a href="{{ url_for('profile') }}"><u>Change it now.</u></a></div>{% endif %}
+  {% for cat,msg in get_flashed_messages(with_categories=true) %}<div class="alert {{ cat }}">{{ msg }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+{% else %}
+  {% block guest %}{% endblock %}
+{% endif %}
+
+<script>
+const CSRF = {{ csrf_token|tojson }};
+document.getElementById('menu')?.addEventListener('click',()=>document.getElementById('side').classList.toggle('open'));
+document.addEventListener('submit',e=>{
+  const msg=e.target.dataset.confirm;
+  if(msg && !confirm(msg)){e.preventDefault();return}
+  const b=e.submitter; if(b) setTimeout(()=>b.disabled=true,0);
+});
+if(document.querySelector('[data-vps]')){
+  const seen={};
+  const poll=async()=>{
+    if(document.hidden) return;
+    const r=await fetch('/api/stats'); if(!r.ok||r.redirected) return;
+    for(const s of await r.json()){
+      document.querySelectorAll(`[data-vps="${s.id}"]`).forEach(el=>{
+        el.querySelectorAll('[data-f]').forEach(n=>{
+          const k=n.dataset.f;
+          if(k==='status'){n.textContent=s.status;n.className='badge '+s.status}
+          else if(k==='ip') n.textContent=s.ip||'—';
+          else if(k.endsWith('_bar')) n.style.width=s[k.replace('_bar','_pct')]+'%';
+          else if(k.endsWith('_pct')) n.textContent=s[k]+'%';
+          else n.textContent=(s[k]/1048576).toFixed(1)+' MB';
+        });
+      });
+      const busy=['provisioning','reinstalling'];
+      if(busy.includes(seen[s.id]) && !busy.includes(s.status)) location.reload();
+      seen[s.id]=s.status;
+    }
+  };
+  poll(); setInterval(poll,5000);
+}
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
